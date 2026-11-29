@@ -28,8 +28,12 @@ copying a folder into `~/.agents/skills/`.
    error messages. Declare requirements in `compatibility`.
 6. **Nothing sensitive.** No secrets, tokens, internal hostnames, customer names,
    personal data or employer-specific knowledge. Examples use `example.com` and
-   fictional values. Assume every commit is public forever.
-7. **English only** for code, docs and commit messages.
+   fictional values. Assume every commit is public forever. Skills that need
+   credentials read them from the environment and say so in `compatibility`.
+7. **Pin everything.** GitHub Actions use the full commit SHA with the version in a
+   comment (`uses: owner/action@<40-hex-sha> # vX.Y.Z`), never a mutable tag. npm and
+   Python tooling uses an exact version.
+8. **English only** for code, docs and commit messages.
 
 ## Before opening a pull request
 
