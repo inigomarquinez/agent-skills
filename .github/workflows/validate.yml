@@ -18,20 +18,20 @@ jobs:
     name: Validate skills
     runs-on: ubuntu-latest
     steps:
-      - name: Check out the repository
+      - name: 📥 Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Set up Python
+      - name: 🐍 Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
 
-      - name: Install the reference validator
+      - name: 📦 Install the reference validator
         run: >-
           pip install
           "git+https://github.com/agentskills/agentskills.git@83021e2be457a9b6679148719c1f6074f0ad975e#subdirectory=skills-ref"
 
-      - name: Validate every skill
+      - name: ✅ Validate every skill
         run: |
           set -euo pipefail
           shopt -s nullglob
@@ -46,7 +46,7 @@ jobs:
             echo "::endgroup::"
           done
 
-      - name: Check that name matches the directory
+      - name: 🏷️ Check that name matches the directory
         run: |
           set -euo pipefail
           status=0
@@ -66,7 +66,7 @@ jobs:
           done
           exit "$status"
 
-      - name: Check script entry points
+      - name: ▶️ Check script entry points
         run: |
           set -euo pipefail
           shopt -s nullglob
@@ -85,18 +85,18 @@ jobs:
     name: Lint
     runs-on: ubuntu-latest
     steps:
-      - name: Check out the repository
+      - name: 📥 Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Set up Node.js
+      - name: 🟢 Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "22"
 
-      - name: Lint Markdown
+      - name: 📝 Lint Markdown
         run: npx --yes markdownlint-cli2@0.24.2
 
-      - name: Lint shell scripts
+      - name: 🐚 Lint shell scripts
         run: |
           set -euo pipefail
           mapfile -t scripts < <(git ls-files '*.sh')
@@ -110,12 +110,12 @@ jobs:
     name: Secret scan
     runs-on: ubuntu-latest
     steps:
-      - name: Check out the repository
+      - name: 📥 Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
-      - name: Scan for secrets
+      - name: 🔐 Scan for secrets
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

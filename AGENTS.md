@@ -32,7 +32,8 @@ copying a folder into `~/.agents/skills/`.
    credentials read them from the environment and say so in `compatibility`.
 7. **Pin everything.** GitHub Actions use the full commit SHA with the version in a
    comment (`uses: owner/action@<40-hex-sha> # vX.Y.Z`), never a mutable tag. npm and
-   Python tooling uses an exact version.
+   Python tooling uses an exact version. Prefix every workflow step `name` with a single
+   emoji so the run view stays scannable.
 8. **English only** for code, docs and commit messages.
 
 ## Before opening a pull request
