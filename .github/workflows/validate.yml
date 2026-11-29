@@ -1,0 +1,106 @@
+name: validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  skills:
+    name: Validate skills
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Install the reference validator
+        run: >-
+          pip install
+          "git+https://github.com/agentskills/agentskills.git@83021e2be457a9b6679148719c1f6074f0ad975e#subdirectory=skills-ref"
+
+      - name: Validate every skill
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          dirs=(skills/*/)
+          if [ "${#dirs[@]}" -eq 0 ]; then
+            echo "No skills found under skills/" >&2
+            exit 1
+          fi
+          for dir in "${dirs[@]}"; do
+            echo "::group::${dir}"
+            skills-ref validate "$dir"
+            echo "::endgroup::"
+          done
+
+      - name: Check that name matches the directory
+        run: |
+          set -euo pipefail
+          status=0
+          for dir in skills/*/; do
+            id="${dir%/}"
+            id="${id##*/}"
+            if [ ! -f "${dir}SKILL.md" ]; then
+              echo "::error::${dir} has no SKILL.md"
+              status=1
+              continue
+            fi
+            name="$(awk '/^name:/{sub(/^name:[[:space:]]*/, ""); print; exit}' "${dir}SKILL.md" | tr -d '"\r')"
+            if [ "$name" != "$id" ]; then
+              echo "::error file=${dir}SKILL.md::name '${name}' does not match directory '${id}'"
+              status=1
+            fi
+          done
+          exit "$status"
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Lint Markdown
+        run: npx --yes markdownlint-cli2@0.24.2
+
+      - name: Lint shell scripts
+        run: |
+          set -euo pipefail
+          mapfile -t scripts < <(git ls-files '*.sh')
+          if [ "${#scripts[@]}" -eq 0 ]; then
+            echo "No shell scripts to lint"
+            exit 0
+          fi
+          shellcheck "${scripts[@]}"
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Scan for secrets
+        uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
