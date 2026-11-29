@@ -1,70 +1,83 @@
 ---
 name: calendar-event
-description: Create an event in the user's macOS Calendar with a title, start and end time, calendar, location, alarm and agenda notes. Use when asked to schedule, book or add a meeting, appointment or reminder to the calendar.
+description: Create an event in Google Calendar with title, start and end time, calendar, location, description, reminders and attendees. Use when asked to schedule, book or add a meeting, appointment or reminder to Google Calendar.
 license: MIT
-compatibility: Requires macOS with Calendar.app. The first run triggers a macOS Automation permission prompt for the process that runs osascript.
+compatibility: Requires gcalcli 4.5+ authenticated with Google Calendar (gcalcli init) and network access.
 metadata:
   author: inigomarquinez
-  version: "1.0"
+  version: "2.0"
 ---
 
-# Create a calendar event
+# Create a Google Calendar event
+
+## Preflight
+
+Check that the tool and the credentials are ready before asking for event details:
+
+```bash
+gcalcli --version
+gcalcli list
+```
+
+- If `gcalcli` is missing, stop and tell the user to install it
+  (`pipx install gcalcli` or `pip install gcalcli`).
+- If `gcalcli list` fails with an authentication error, ask the user to run
+  `gcalcli init`. Never ask for their Google password.
+
+`gcalcli list` also prints the calendar names to use in `--calendar`.
 
 ## Workflow
 
-1. **Collect the details**: title, start, end (or start plus duration), calendar,
-   location, agenda, and an optional reminder.
-2. **Resolve the dates yourself** from the conversation and today's date. Use
-   `YYYY-MM-DDTHH:MM` in the machine's local time zone. Never guess an ambiguous time:
-   if the user says "Tuesday" and today is Tuesday, or the time is missing, ask.
-3. **Ask only for what blocks creation**: title, start and end. Everything else is
-   optional. Do not create placeholder events.
-4. **Confirm in one line** before writing anything:
-   `Architecture review — Tue 2 Dec 2026, 10:00-11:00 (Work)`. Wait for a yes.
-5. **Run the script** and report the event UID it prints.
-6. If Calendar.app rejects the request, the script explains why (unknown calendar,
-   invalid date, missing permission). Relay the message; do not retry blindly.
+1. **Collect**: title, start, end, calendar, location, description/agenda, reminder,
+   attendees. Only title, start and end are required.
+2. **Resolve the dates** to `YYYY-MM-DD HH:MM` in the user's time zone. If the date or
+   time is ambiguous ("Tuesday" when today is Tuesday, no hour given), ask.
+3. **Confirm in one line** before writing: `Architecture review — Wed 2 Dec 2026,
+   10:00-11:00 (Work)`. Wait for a yes.
+4. **Create the event** with the command below. Always pass `--noprompt`, otherwise
+   gcalcli opens an interactive prompt and the command hangs.
+5. **Report** the title, time and calendar. If the user wants proof, run
+   `gcalcli agenda "YYYY-MM-DD" "YYYY-MM-DD"`.
 
 ## Command
 
 ```bash
-osascript scripts/create-event.applescript \
-  "Architecture review" \
-  "2026-12-02T10:00" \
-  "2026-12-02T11:00" \
-  "Work" \
-  "Room 3" \
-  "Agenda:\n- API boundaries\n- Migration plan" \
-  15
+gcalcli add \
+  --calendar "Work" \
+  --title "Architecture review" \
+  --when "2026-12-02 10:00" \
+  --end "2026-12-02 11:00" \
+  --where "Room 3" \
+  --description "Agenda:
+- API boundaries
+- Migration plan" \
+  --reminder "15m popup" \
+  --noprompt
 ```
 
-## Arguments
+## Options
 
-| # | Argument       | Required | Notes                                                        |
-| - | -------------- | -------- | ------------------------------------------------------------ |
-| 1 | Title          | Yes      | Shown as the event summary.                                   |
-| 2 | Start          | Yes      | `YYYY-MM-DDTHH:MM`, local time zone.                          |
-| 3 | End            | Yes      | Same format, strictly later than the start.                   |
-| 4 | Calendar       | No       | Exact calendar name. Empty means the first writable calendar. |
-| 5 | Location       | No       | Free text.                                                    |
-| 6 | Notes / agenda | No       | Use the literal `\n` for line breaks.                         |
-| 7 | Alarm minutes  | No       | `15` shows a reminder 15 minutes before. `0` disables it.     |
+| Flag                        | Required | Notes                                                              |
+| --------------------------- | -------- | ------------------------------------------------------------------ |
+| `--title`                   | Yes      | Event summary.                                                      |
+| `--when`                    | Yes      | Start, `YYYY-MM-DD HH:MM`, local time zone.                         |
+| `--end`                     | Yes      | End, same format. Alternative: `--duration` in minutes.             |
+| `--calendar`                | No       | Exact name from `gcalcli list`. Defaults to the primary calendar.   |
+| `--where`                   | No       | Location.                                                           |
+| `--description`             | No       | Agenda or notes. Accepts newlines.                                  |
+| `--reminder`                | No       | `"15m popup"`, `"1h email"`, `"10"` (minutes). Repeatable.          |
+| `--default-reminders`       | No       | Use the calendar defaults instead of `--reminder`.                  |
+| `--who`                     | No       | Attendee email. Repeat the flag for several people.                 |
+| `--allday`                  | No       | All-day event; `--duration` is then measured in days.               |
+| `--noprompt`                | Always   | Never let gcalcli ask interactively.                                |
 
-## Time zones
+## Edge cases
 
-The script reads naive times in the machine's time zone. If the user gives a time in a
-different zone, convert it first and say which zone you used in the confirmation line.
-
-## Limitations
-
-- **Attendees cannot be added** through Calendar.app's AppleScript interface. Say so and
-  offer to create the event with the details in the notes, or to draft an `.ics` file the
-  user can send.
-- **All-day events and recurrence are not supported** by this script.
-- Existing events are never modified or deleted; the script only creates.
-
-## Example requests
-
-- "Book a 45 minute call with the design team tomorrow at 9."
-- "Create the sprint review on Thursday 16:00-17:00 in the Work calendar, reminder 10
-  minutes before, agenda: demo, metrics, next steps."
+- **Recurring events** are not supported by `gcalcli add`. Say so and offer a single
+  occurrence, or create the event and let the user set the recurrence in the web UI.
+- **Adding attendees may send invitations** depending on the account settings. Warn the
+  user before using `--who`.
+- **Time zones**: gcalcli uses the machine's local zone for naive times. If the user
+  gives a different zone, convert it and state the zone in the confirmation.
+- **Never delete or edit** existing events. This skill only creates; use `gcalcli edit`
+  or `gcalcli delete` only if the user asks explicitly and confirms the event.

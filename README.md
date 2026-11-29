@@ -16,10 +16,10 @@ and stays client-agnostic: no vendor-specific fields, no client paths inside the
 
 ## Skills
 
-| Skill                          | What it does                                                                                       | Requirements            |
-| ------------------------------ | -------------------------------------------------------------------------------------------------- | ----------------------- |
-| [`calendar-event`](./skills/calendar-event/SKILL.md) | Creates an event in the user's calendar with title, start/end, calendar, location, alarm and agenda. | macOS, Calendar.app     |
-| [`git-release`](./skills/git-release/SKILL.md)       | Summarises changes since the last tag, proposes a semantic version and drafts the release notes.      | git, POSIX shell        |
+| Skill                                                        | What it does                                                                                                     | Requirements                        |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| [`calendar-event`](./skills/calendar-event/SKILL.md)         | Creates an event in Google Calendar with title, start and end, calendar, location, agenda, reminders and attendees. | `gcalcli` authenticated with Google |
+| [`gmail-draft`](./skills/gmail-draft/SKILL.md)               | Creates a plain-text draft in Gmail without sending it, ready to review and send later.                            | Python 3.9+, Gmail app password     |
 
 ## Install
 
@@ -33,31 +33,39 @@ npx skills add inigomarquinez/agent-skills -g
 npx skills add inigomarquinez/agent-skills
 
 # Only one skill
-npx skills add inigomarquinez/agent-skills --skill git-release -g
+npx skills add inigomarquinez/agent-skills --skill gmail-draft -g
 ```
 
 ### Manually
 
 Copy the skill folder into any directory your agent scans:
 
-| Scope                       | Path                        |
-| --------------------------- | --------------------------- |
-| Cross-client (recommended)  | `~/.agents/skills/<id>/`    |
-| Project cross-client        | `.agents/skills/<id>/`      |
-| Claude Code                 | `~/.claude/skills/<id>/`    |
-| OpenCode                    | `~/.config/opencode/skills/<id>/` |
+| Scope                      | Path                              |
+| -------------------------- | --------------------------------- |
+| Cross-client (recommended) | `~/.agents/skills/<id>/`          |
+| Project cross-client       | `.agents/skills/<id>/`            |
+| Claude Code                | `~/.claude/skills/<id>/`          |
+| OpenCode                   | `~/.config/opencode/skills/<id>/` |
+
+## Requirements
+
+- `calendar-event` needs [`gcalcli`](https://github.com/insanum/gcalcli) 4.5 or newer,
+  authenticated once with `gcalcli init`.
+- `gmail-draft` needs a [Google app password](https://myaccount.google.com/apppasswords)
+  exported as `GMAIL_ADDRESS` and `GMAIL_APP_PASSWORD`, with IMAP enabled in Gmail.
 
 ## Use
 
 Mention the skill by name, or just describe the task:
 
 ```text
-@git-release prepare v2.0.0 from the commits since v1.9.3
+@calendar-event book the architecture review on Wednesday 10:00-11:00 in the Work
+calendar, agenda: API boundaries, migration plan.
 ```
 
 ```text
-Create a calendar event for the architecture review on Tuesday at 10:00,
-one hour, agenda: API boundaries, migration plan.
+@gmail-draft draft an email to ana@example.com summarising the migration plan and
+copying the team.
 ```
 
 ## Writing a skill
@@ -77,14 +85,14 @@ Rules of thumb:
   thing the model sees before activating the skill.
 - Keep `SKILL.md` under 500 lines. Move details to `references/` and tell the agent
   exactly when to read each file.
-- Scripts must be read-only by default, idempotent when possible, and must not depend
-  on network access unless the skill documents it.
+- Scripts use the Python standard library or POSIX shell, are read-only by default,
+  expose `--help`, and never reach the network unless the skill documents it.
 
 Validate against the reference implementation:
 
 ```bash
 pip install "git+https://github.com/agentskills/agentskills.git@83021e2#subdirectory=skills-ref"
-skills-ref validate ./skills/git-release
+skills-ref validate ./skills/gmail-draft
 ```
 
 ## Repository layout
@@ -99,16 +107,36 @@ skills-ref validate ./skills/git-release
 ├── SECURITY.md                  # how to report a vulnerable skill
 └── skills/
     ├── calendar-event/
-    └── git-release/
+    │   └── SKILL.md
+    └── gmail-draft/
+        ├── SKILL.md
+        └── scripts/
+            └── create_draft.py
 ```
 
 ## Security
 
 Skills are executable content: the instructions steer an agent and anything under
-`scripts/` runs on your machine. Review a skill before installing it and pin it to a
-tag or commit if you need reproducibility. To report a problem, follow
+`scripts/` runs with your permissions. Review a skill before installing it and pin it to
+a tag or commit if you need reproducibility. To report a problem, follow
 [SECURITY.md](./SECURITY.md) — never open a public issue.
 
 ## License
 
 Distributed under the MIT License. See [LICENSE](./LICENSE) for more information.
+
+## Useful links
+
+- [Agent Skills](https://agentskills.io/): what skills are and how agents load them.
+- [Specification](https://agentskills.io/specification): frontmatter fields, directory
+  layout, progressive disclosure and validation rules.
+- [Best practices](https://agentskills.io/skill-creation/best-practices): how to scope a
+  skill and spend context wisely.
+- [agentskills/agentskills](https://github.com/agentskills/agentskills): reference
+  implementation and the `skills-ref` validator.
+- [AGENTS.md](https://agents.md/): open format for repository-level agent instructions.
+- [skills CLI](https://github.com/vercel-labs/skills): install, update and pin skills
+  across agents.
+- [skills.sh](https://skills.sh/): directory of published skills, with packs and audits.
+- [anthropics/skills](https://github.com/anthropics/skills): reference skills and the
+  original specification repository.
