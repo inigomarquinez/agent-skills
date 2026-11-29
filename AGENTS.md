@@ -23,9 +23,11 @@ copying a folder into `~/.agents/skills/`.
    must be pre-approved. Put author and version under `metadata`.
 4. **Keep `SKILL.md` small.** Under 500 lines and roughly 5k tokens. Move detail to
    `references/` and state the exact condition to read each file.
-5. **Scripts are code.** POSIX `sh` or `python3` standard library only, with no
-   undeclared dependencies. Read-only by default, no destructive commands, helpful
-   error messages. Declare requirements in `compatibility`.
+5. **Prefer the upstream CLI.** A skill should wrap an official or documented CLI, not
+   reimplement an API client. If a script is unavoidable, use POSIX `sh` or `python3`
+   standard library only, with no undeclared dependencies. Read-only by default, no
+   destructive commands, helpful error messages. Declare runtime requirements
+   (binaries, scopes, network access) in `compatibility`.
 6. **Nothing sensitive.** No secrets, tokens, internal hostnames, customer names,
    personal data or employer-specific knowledge. Examples use `example.com` and
    fictional values. Assume every commit is public forever. Skills that need

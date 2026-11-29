@@ -13,13 +13,15 @@ context small while making specialised knowledge available on demand.
 
 This repository follows the open [Agent Skills specification](https://agentskills.io/specification)
 and stays client-agnostic: no vendor-specific fields, no client paths inside the skills.
+Both skills are thin wrappers around Google's official
+[Workspace CLI](https://developers.google.com/workspace/guides/workspace-cli) (`gwscli`).
 
 ## Skills
 
-| Skill                                                        | What it does                                                                                                     | Requirements                        |
-| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| [`calendar-event`](./skills/calendar-event/SKILL.md)         | Creates an event in Google Calendar with title, start and end, calendar, location, agenda, reminders and attendees. | `gcalcli` authenticated with Google |
-| [`gmail-draft`](./skills/gmail-draft/SKILL.md)               | Creates a plain-text draft in Gmail without sending it, ready to review and send later.                            | Python 3.9+, Gmail app password     |
+| Skill                                                | What it does                                                                                                        | Requirements                    |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| [`calendar-event`](./skills/calendar-event/SKILL.md) | Creates an event in Google Calendar with title, start and end, calendar, location, agenda, attendees, recurrence and Meet. | `gwscli` + OAuth client         |
+| [`gmail-draft`](./skills/gmail-draft/SKILL.md)       | Creates a draft in Gmail with recipients, subject, body, HTML and attachments, without sending it.                    | `gwscli` + OAuth client         |
 
 ## Install
 
@@ -49,10 +51,25 @@ Copy the skill folder into any directory your agent scans:
 
 ## Requirements
 
-- `calendar-event` needs [`gcalcli`](https://github.com/insanum/gcalcli) 4.5 or newer,
-  authenticated once with `gcalcli init`.
-- `gmail-draft` needs a [Google app password](https://myaccount.google.com/apppasswords)
-  exported as `GMAIL_ADDRESS` and `GMAIL_APP_PASSWORD`, with IMAP enabled in Gmail.
+Both skills run on the official
+[Google Workspace CLI](https://developers.google.com/workspace/guides/workspace-cli)
+(`gwscli`):
+
+1. Install `gwscli` following Google's instructions for your platform.
+2. Register your own OAuth client:
+   `gwscli auth setup --oauth_client_file=~/Downloads/client_secret.json`.
+3. Authorize each command once, in your terminal:
+
+   ```bash
+   gwscli auth login calendar create_event
+   gwscli auth login gmail create_draft
+   ```
+
+4. Check the result with `gwscli auth status`.
+
+Authorization is incremental: each command receives only the scopes it needs
+(`calendar` and `gmail.compose`). The skills never run the interactive login
+themselves; they hand it back to you.
 
 ## Use
 
@@ -85,8 +102,11 @@ Rules of thumb:
   thing the model sees before activating the skill.
 - Keep `SKILL.md` under 500 lines. Move details to `references/` and tell the agent
   exactly when to read each file.
-- Scripts use the Python standard library or POSIX shell, are read-only by default,
-  expose `--help`, and never reach the network unless the skill documents it.
+- **Prefer an official or upstream CLI over a custom script.** A skill should be a thin,
+  documented wrapper, not a reimplementation of an API client.
+- If a script is unavoidable, use the Python standard library or POSIX shell, keep it
+  read-only by default, expose `--help`, and never reach the network unless the skill
+  documents it.
 
 Validate against the reference implementation:
 
@@ -109,9 +129,7 @@ skills-ref validate ./skills/gmail-draft
     ├── calendar-event/
     │   └── SKILL.md
     └── gmail-draft/
-        ├── SKILL.md
-        └── scripts/
-            └── create_draft.py
+        └── SKILL.md
 ```
 
 ## Security
@@ -127,6 +145,8 @@ Distributed under the MIT License. See [LICENSE](./LICENSE) for more information
 
 ## Useful links
 
+- [Google Workspace CLI](https://developers.google.com/workspace/guides/workspace-cli):
+  Google's official CLI, used by both skills in this repository.
 - [Agent Skills](https://agentskills.io/): what skills are and how agents load them.
 - [Specification](https://agentskills.io/specification): frontmatter fields, directory
   layout, progressive disclosure and validation rules.
@@ -138,5 +158,7 @@ Distributed under the MIT License. See [LICENSE](./LICENSE) for more information
 - [skills CLI](https://github.com/vercel-labs/skills): install, update and pin skills
   across agents.
 - [skills.sh](https://skills.sh/): directory of published skills, with packs and audits.
+- [googleworkspace/cli](https://github.com/googleworkspace/cli): the community `gws`
+  project that preceded the official CLI.
 - [anthropics/skills](https://github.com/anthropics/skills): reference skills and the
   original specification repository.

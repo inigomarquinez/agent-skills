@@ -38,7 +38,7 @@ so that dependency scanners can flag it.
 - Read `SKILL.md` and every file under `scripts/` before installing a third-party skill.
 - Pin what you install: `npx skills add inigomarquinez/agent-skills@v1.0.0`.
 - Keep secret scanning and push protection enabled in your own forks.
-- Skills that need credentials read them from environment variables; this repository
-  never stores tokens or app passwords.
+- Credentials are managed by `gwscli auth`; this repository never stores OAuth clients
+  or tokens, and the skills hand interactive login back to you.
 - Review skill updates like code: a one-line diff in a description can change when the
   skill activates.

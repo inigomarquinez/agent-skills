@@ -1,44 +1,55 @@
 ---
 name: gmail-draft
-description: Create a draft email in Gmail with recipients, subject and body, without sending it. Use when asked to draft, write or prepare an email in Gmail so the user can review it in the Drafts folder before sending.
+description: Create a draft email in Gmail with recipients, subject, plain-text or HTML body and attachments, using the official Google Workspace CLI, without sending it. Use when asked to draft, write or prepare an email in Gmail so the user can review it in Drafts before sending.
 license: MIT
-compatibility: Requires Python 3.9+ (standard library only), IMAP enabled in Gmail, a Google app password and network access to imap.gmail.com.
+compatibility: Requires gwscli (Google Workspace CLI) 1.0+, an OAuth client configured with gwscli auth setup, and this command authorized with gwscli auth login gmail create_draft. Scope gmail.compose. Network access to Google APIs.
 metadata:
   author: inigomarquinez
-  version: "1.0"
+  version: "2.0"
 ---
 
 # Create a Gmail draft
 
-This skill only ever creates a draft. It never sends, replies or deletes.
+Uses `gwscli`, Google's official Workspace CLI. This skill creates drafts only: it
+never sends, replies or deletes. `gwscli gmail send_message` exists and is out of
+scope.
 
-## Credentials
+## Preflight
 
-The script reads two environment variables:
+```bash
+command -v gwscli
+gwscli version
+gwscli auth status
+```
 
-- `GMAIL_ADDRESS`: the full Gmail address.
-- `GMAIL_APP_PASSWORD`: a 16-character app password from
-  <https://myaccount.google.com/apppasswords> (requires 2-step verification and IMAP
-  enabled in Gmail settings).
+- If `gwscli` is missing, point the user to
+  <https://developers.google.com/workspace/guides/workspace-cli>. Do not install it
+  silently.
+- If authentication fails, **stop and hand off**. `gwscli auth setup` and
+  `gwscli auth login` are interactive and block on stdin, so they deadlock in a
+  script. Ask the human to run this in their terminal:
 
-If they are missing, ask the user to export them in the shell. Never ask the user to
-paste the app password into the chat, and never print it.
+  ```text
+  gwscli auth login gmail create_draft
+  ```
 
 ## Workflow
 
-1. **Collect** the recipients, subject, body and tone. `--to` is the only required field.
-2. **Write the body** as plain text, matching the requested tone and length. Do not
-   invent facts, figures, dates or links: ask for anything that is missing.
-3. **Confirm** the draft in a compact form: recipients, subject and a one-line summary.
-4. **Create the draft** with the command below.
-
-5. **Report** that the draft is in Gmail > Drafts, and remind the user that it has not
+1. **Collect**: recipients (`to`, plus `cc`/`bcc` if needed), subject, body, tone, and
+   whether the Gmail signature should be appended.
+2. **Write the body** as plain text. Do not use Markdown: the CLI sends `--body`
+   literally. Use `--htmlBody` only when the user asks for rich formatting.
+3. **Ask for anything that is missing.** Never invent facts, figures, dates, names,
+   attachments or links.
+4. **Confirm** in a compact form: recipients, subject and a one-line summary.
+5. **Create the draft** with the command below.
+6. **Report** the `viewUrl` from the JSON output, and remind the user that nothing has
    been sent.
 
 ## Command
 
 ```bash
-python3 scripts/create_draft.py \
+gwscli gmail create_draft \
   --to "ana@example.com" \
   --cc "team@example.com" \
   --subject "Migration plan: next steps" \
@@ -54,25 +65,23 @@ Inigo"
 
 ## Options
 
-| Flag          | Required | Notes                                                    |
-| ------------- | -------- | -------------------------------------------------------- |
-| `--to`        | Yes      | Recipient. Repeat the flag for several recipients.        |
-| `--cc`        | No       | Repeatable.                                               |
-| `--bcc`       | No       | Repeatable.                                               |
-| `--subject`   | No       | Plain text, no newlines.                                  |
-| `--body`      | Yes      | Plain-text body. Use `--body-file` for long text.         |
-| `--body-file` | Yes      | Read the body from a file (Markdown is sent as plain text).|
-| `--dry-run`   | No       | Print the MIME message and exit without connecting.       |
-
-`--body` and `--body-file` are mutually exclusive; one of them is required.
+| Flag                   | Required | Notes                                                          |
+| ---------------------- | -------- | -------------------------------------------------------------- |
+| `--to`                 | Yes      | Recipient email; repeat the flag for several people.            |
+| `--cc` / `--bcc`       | No       | Same format as `--to`.                                          |
+| `--subject`            | No       | Defaults to an empty subject.                                   |
+| `--body`               | Yes      | Plain text. No Markdown.                                        |
+| `--htmlBody`           | No       | HTML body; `--body` becomes the plain-text alternative.         |
+| `--attachments`        | No       | File paths; 25 MB combined maximum. Repeatable.                 |
+| `--replyToMessageId`   | No       | Replies in the original thread and appends the body to it.      |
+| `--includeSignature`   | No       | Appends the Gmail web signature. Off by default.                |
 
 ## Edge cases
 
-- **Attachments, HTML formatting, threads and replies are not supported.** Tell the user
-  and create a plain-text draft they can enrich in Gmail.
-- **Login failed**: the app password is wrong, expired, or IMAP is disabled. Point the
-  user to Gmail settings > Forwarding and POP/IMAP.
-- **Drafts folder not found**: Gmail may be localised (`[Gmail]/Borradores`); the script
-  looks it up by the `\Drafts` attribute, so this usually means IMAP is disabled.
-- Never store the credentials in a file inside a repository. If the user asks to save
-  them, suggest their shell profile or a password manager.
+- **Attachments over 25 MB** cannot be sent: upload to Drive and put the link in the
+  body instead.
+- **Replies**: use `--replyToMessageId` with the original message ID from
+  `gwscli gmail get_thread`; do not fabricate one.
+- **HTML**: `--htmlBody` takes real tags (`<p>`, `<ul>`, `<b>`). If both `--body` and
+  `--htmlBody` are given, `--body` is the plain-text alternative, not an addition.
+- Never call `send_message`, and never store OAuth credentials in a repository file.

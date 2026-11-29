@@ -1,83 +1,99 @@
 ---
 name: calendar-event
-description: Create an event in Google Calendar with title, start and end time, calendar, location, description, reminders and attendees. Use when asked to schedule, book or add a meeting, appointment or reminder to Google Calendar.
+description: Create an event in Google Calendar with title, start and end time, calendar, location, description, attendees, reminders, recurrence and Google Meet, using the official Google Workspace CLI. Use when asked to schedule, book or add a meeting, appointment or reminder to Google Calendar.
 license: MIT
-compatibility: Requires gcalcli 4.5+ authenticated with Google Calendar (gcalcli init) and network access.
+compatibility: Requires gwscli (Google Workspace CLI) 1.0+, an OAuth client configured with gwscli auth setup, and this command authorized with gwscli auth login calendar create_event. Scope calendar. Network access to Google APIs.
 metadata:
   author: inigomarquinez
-  version: "2.0"
+  version: "3.0"
 ---
 
 # Create a Google Calendar event
 
+Uses `gwscli`, Google's official Workspace CLI. Authentication is incremental: this
+skill needs only the `calendar` scope, granted per command.
+
 ## Preflight
 
-Check that the tool and the credentials are ready before asking for event details:
-
 ```bash
-gcalcli --version
-gcalcli list
+command -v gwscli
+gwscli version
+gwscli auth status
 ```
 
-- If `gcalcli` is missing, stop and tell the user to install it
-  (`pipx install gcalcli` or `pip install gcalcli`).
-- If `gcalcli list` fails with an authentication error, ask the user to run
-  `gcalcli init`. Never ask for their Google password.
+- If `gwscli` is missing, point the user to
+  <https://developers.google.com/workspace/guides/workspace-cli>. Do not install it
+  silently.
+- If authentication fails, **stop and hand off**. `gwscli auth setup` and
+  `gwscli auth login` are interactive and block on stdin, so they deadlock in a
+  script. Ask the human to run this in their terminal:
 
-`gcalcli list` also prints the calendar names to use in `--calendar`.
+  ```text
+  gwscli auth login calendar create_event
+  ```
 
 ## Workflow
 
-1. **Collect**: title, start, end, calendar, location, description/agenda, reminder,
-   attendees. Only title, start and end are required.
-2. **Resolve the dates** to `YYYY-MM-DD HH:MM` in the user's time zone. If the date or
-   time is ambiguous ("Tuesday" when today is Tuesday, no hour given), ask.
-3. **Confirm in one line** before writing: `Architecture review — Wed 2 Dec 2026,
-   10:00-11:00 (Work)`. Wait for a yes.
-4. **Create the event** with the command below. Always pass `--noprompt`, otherwise
-   gcalcli opens an interactive prompt and the command hangs.
-5. **Report** the title, time and calendar. If the user wants proof, run
-   `gcalcli agenda "YYYY-MM-DD" "YYYY-MM-DD"`.
+1. **Collect**: summary, start, end, calendar, location, description, attendees,
+   reminders. Only summary, start and end are required.
+2. **Resolve the times** as ISO 8601 in the user's local zone, with **no UTC offset and
+   no trailing `Z`**: `2026-12-02T10:00:00`. Add `--timeZone` with an IANA name (for
+   example `Europe/Madrid`) **only** when the user names a time zone. If the date or
+   time is ambiguous, ask before creating anything.
+3. **Resolve the calendar** when the user names one: `gwscli calendar list_calendars`,
+   then pass the matching `calendarId`. Omit it to use the primary calendar.
+4. **Confirm in one line**: `Architecture review — Wed 2 Dec 2026, 10:00-11:00 (Work)`.
+   Wait for a yes.
+5. **Create the event** with the command below.
+6. **Report** the `htmlLink` from the JSON output so the user can open it.
 
 ## Command
 
 ```bash
-gcalcli add \
-  --calendar "Work" \
-  --title "Architecture review" \
-  --when "2026-12-02 10:00" \
-  --end "2026-12-02 11:00" \
-  --where "Room 3" \
+gwscli calendar create_event \
+  --summary "Architecture review" \
+  --startTime "2026-12-02T10:00:00" \
+  --endTime "2026-12-02T11:00:00" \
+  --calendarId "primary" \
+  --location "Room 3" \
   --description "Agenda:
 - API boundaries
 - Migration plan" \
-  --reminder "15m popup" \
-  --noprompt
+  --attendees "ana@example.com"
 ```
 
 ## Options
 
-| Flag                        | Required | Notes                                                              |
-| --------------------------- | -------- | ------------------------------------------------------------------ |
-| `--title`                   | Yes      | Event summary.                                                      |
-| `--when`                    | Yes      | Start, `YYYY-MM-DD HH:MM`, local time zone.                         |
-| `--end`                     | Yes      | End, same format. Alternative: `--duration` in minutes.             |
-| `--calendar`                | No       | Exact name from `gcalcli list`. Defaults to the primary calendar.   |
-| `--where`                   | No       | Location.                                                           |
-| `--description`             | No       | Agenda or notes. Accepts newlines.                                  |
-| `--reminder`                | No       | `"15m popup"`, `"1h email"`, `"10"` (minutes). Repeatable.          |
-| `--default-reminders`       | No       | Use the calendar defaults instead of `--reminder`.                  |
-| `--who`                     | No       | Attendee email. Repeat the flag for several people.                 |
-| `--allday`                  | No       | All-day event; `--duration` is then measured in days.               |
-| `--noprompt`                | Always   | Never let gcalcli ask interactively.                                |
+| Flag                    | Required | Notes                                                             |
+| ----------------------- | -------- | ----------------------------------------------------------------- |
+| `--summary`             | Yes      | Event title.                                                       |
+| `--startTime`           | Yes      | ISO 8601, local time, no offset, no `Z`.                           |
+| `--endTime`             | Yes      | Same format, later than the start.                                 |
+| `--calendarId`          | No       | From `list_calendars`. Defaults to the primary calendar.           |
+| `--location`            | No       | Free text.                                                         |
+| `--description`         | No       | Agenda or notes. Can contain HTML.                                 |
+| `--attendees`           | No       | Email; repeat the flag for several people.                         |
+| `--timeZone`            | No       | IANA name, only when the user names a time zone.                   |
+| `--addGoogleMeetUrl`    | No       | Creates a Meet link.                                               |
+| `--visibility`          | No       | `default`, `public`, `private`.                                    |
+| `--allDay`              | No       | All-day event; times are treated as midnight.                      |
+| `--recurrenceData`      | No       | `RRULE:`/`RDATE:`/`EXDATE:` strings, repeatable.                   |
+| `--notificationLevel`   | No       | Defaults to `ALL`, which emails attendees.                         |
+
+## Reminders
+
+The calendar defaults are used unless you pass `--useDefaultReminders=false` or
+`--overrideReminders`. The exact reminder string is documented by the CLI itself: run
+`gwscli calendar create_event --help` before using either flag, and never invent the
+format.
 
 ## Edge cases
 
-- **Recurring events** are not supported by `gcalcli add`. Say so and offer a single
-  occurrence, or create the event and let the user set the recurrence in the web UI.
-- **Adding attendees may send invitations** depending on the account settings. Warn the
-  user before using `--who`.
-- **Time zones**: gcalcli uses the machine's local zone for naive times. If the user
-  gives a different zone, convert it and state the zone in the confirmation.
-- **Never delete or edit** existing events. This skill only creates; use `gcalcli edit`
-  or `gcalcli delete` only if the user asks explicitly and confirms the event.
+- **Attendees are notified by default** (`--notificationLevel ALL`). If the user only
+  wants to block time, do not add attendees; say so explicitly.
+- **Recurring events** are supported through `--recurrenceData`, for example
+  `--recurrenceData "RRULE:FREQ=WEEKLY;BYDAY=MO"`.
+- **Time zones**: passing an offset in `--startTime` or `--endTime` is wrong unless the
+  user stated the offset. Use `--timeZone` instead.
+- **Never edit or delete** existing events. `update_event` and `delete_event` exist;
+  use them only when the user asks explicitly and confirms the target event.
