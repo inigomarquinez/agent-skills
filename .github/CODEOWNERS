@@ -1,0 +1,6 @@
+# Default owner for everything in this repository.
+* @inigomarquinez
+
+# Skills execute code on the user's machine: changes here need a careful review.
+/skills/*/scripts/ @inigomarquinez
+/.github/workflows/ @inigomarquinez
